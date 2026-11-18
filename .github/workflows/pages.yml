@@ -1,0 +1,38 @@
+# Publishes web/ to GitHub Pages as the offline field app.
+# Set the repository variable TIMECLOCK_API_URL (Settings -> Secrets and
+# variables -> Actions -> Variables) to the Railway URL, e.g.
+# https://timeclock-v1-production.up.railway.app
+name: Field app to GitHub Pages
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Point the app at the Railway server
+        env:
+          API: ${{ vars.TIMECLOCK_API_URL }}
+        run: |
+          test -n "$API" || { echo "Set the TIMECLOCK_API_URL repository variable"; exit 1; }
+          printf 'window.TIMECLOCK_API = "%s";\n' "$API" > web/config.js
+          sed -i "s/var VERSION = \"tc-v1\";/var VERSION = \"tc-${GITHUB_SHA::8}\";/" web/sw.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v4

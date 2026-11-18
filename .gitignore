@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+*.db
+.pytest_cache/
+# Never commit the roster or any payroll export: real names and employee #s.
+*.xlsx
+*.xls
+*.csv
+data/

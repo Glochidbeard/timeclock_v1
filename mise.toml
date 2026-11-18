@@ -1,0 +1,7 @@
+[tools]
+python = "3.12.7"
+
+[settings]
+# Same workaround as Viridian: Railway's mise builder can't verify the
+# prebuilt CPython attestations.
+python.github_attestations = false
