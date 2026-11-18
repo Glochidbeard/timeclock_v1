@@ -61,7 +61,7 @@ git push -u origin main
 2. Add the **Postgres** plugin (it sets `DATABASE_URL`).
 3. Service variables:
    - `TIMECLOCK_API_KEY`: a long random string (`python -c "import secrets; print(secrets.token_urlsafe(40))"`)
-   - `TIMECLOCK_PAYROLL_USERS`: Viridian usernames that act as Payroll (comma-separated). Viridian's `payroll` and `developer` roles count automatically.
+   - `TIMECLOCK_PAYROLL_USERS`: `rosa` (Payroll: final approval, everyone's PDFs, the org sheet, PINs, approver mapping). Comma-separate to add more; Viridian's `payroll` and `developer` roles also count.
    - `TIMECLOCK_ALLOWED_ORIGINS`: `https://glochidbeard.github.io`
    - optional: `TIMECLOCK_COMPANY` (PDF title), `TIMECLOCK_TZ` (default `America/Los_Angeles`)
 4. **Settings → Networking → Generate domain.** Check `https://<domain>/api/health`.
@@ -81,7 +81,7 @@ In Viridian's Railway variables (DevDeploy first):
 - `TIMECLOCK_URL` = the Railway URL
 - `TIMECLOCK_API_KEY` = the same key as above
 
-Then, signed in as Payroll (or a developer): **Dashboard → Time Clock → Payroll
+Then, signed in as Rosa (Payroll) or a developer: **Dashboard → Time Clock → Payroll
 admin**:
 1. Load the org sheet.
 2. Confirm each supervisor/manager → Viridian login.
