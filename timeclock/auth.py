@@ -135,6 +135,11 @@ def is_payroll(v: dict) -> bool:
     return v["role"] in ("payroll", "developer") or v["username"] in payroll_users()
 
 
+# Viridian roles that may download the iSolved payroll file, besides Payroll
+# and developers (Viridian's role names, viridian/modules/auth.py).
+EXPORT_ROLES = {"general_manager", "production_manager"}
+
+
 def may_export(v: dict) -> bool:
-    """The iSolved payroll file: Payroll, developers, and Viridian managers/owners."""
-    return is_payroll(v) or v["role"] in ("manager", "owner")
+    """The iSolved payroll file: Payroll, developers, and Viridian's managers."""
+    return is_payroll(v) or v["role"] in EXPORT_ROLES

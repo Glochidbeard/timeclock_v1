@@ -182,7 +182,9 @@ def test_isolved_export(client):
 
     # who may export
     assert client.get(f"/api/v/payroll/export?{q}", headers=JUNIPER).status_code == 403
-    assert client.get(f"/api/v/payroll/export?{q}", headers=viridian("boss", role="manager")).status_code == 200
+    assert client.get(f"/api/v/payroll/export?{q}", headers=viridian("boss", role="general_manager")).status_code == 200
+    assert client.get(f"/api/v/payroll/export?{q}", headers=viridian("pm", role="production_manager")).status_code == 200
+    assert client.get(f"/api/v/payroll/export?{q}", headers=viridian("al", role="admin")).status_code == 403
     assert client.get("/api/v/payroll/export?from=x&to=y", headers=PAYROLL).status_code == 400
 
 
@@ -203,7 +205,7 @@ def test_signed_pdf_lists_time_off(client):
 def test_me_says_who_exports(client):
     _import(client)
     assert client.get("/api/v/me", headers=PAYROLL).get_json()["exporter"]
-    assert client.get("/api/v/me", headers=viridian("boss", role="manager")).get_json()["exporter"]
+    assert client.get("/api/v/me", headers=viridian("boss", role="general_manager")).get_json()["exporter"]
     assert not client.get("/api/v/me", headers=JUNIPER).get_json()["exporter"]
 
 

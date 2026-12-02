@@ -62,7 +62,7 @@ Employees send both from PoppyClock (`employee_requests.py`).
 
 ## iSolved payroll file
 
-In Viridian, Payroll, managers and developers pick a date range and download a
+In Viridian, Payroll, developers and the general and production managers pick a date range and download a
 CSV for iSolved (`payroll.py`) in the layout of Ryan's iSolved template:
 `Key,#Name,PayItem,Hours,Dollars`, one row per employee per kind of hours. It covers every pay week that starts in the range.
 Worked hours come only from **fully approved** timesheets; PTO and sick come
