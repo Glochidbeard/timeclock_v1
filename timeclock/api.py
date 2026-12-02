@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import io
 import uuid as uuidlib
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import Blueprint, Response, g, jsonify, request
 from sqlalchemy import select, update
 
-from . import auth, db, roster, service
+from . import auth, db, employee_requests, payroll as payroll_file, roster, service
 from .db import approvers, employees, name_aliases, signatures, timesheets
 from .service import Refused
 
@@ -154,6 +154,14 @@ def sign_employee():
         return service.week_view(conn, emp, service.parse_week(d.get("week")))
 
 
+@bp.get("/requests")
+def crew_requests():
+    """Time off and inaccuracy claims for this lead's crew. Read only: the
+    supervisor decides them in Viridian."""
+    with db.engine().begin() as conn:
+        return employee_requests.for_crew(conn, auth.person(conn))
+
+
 @bp.post("/sign/lead")
 def sign_lead():
     d = body()
@@ -184,6 +192,7 @@ def v_me():
             approvers.c.viridian_username == v["username"])).first() is not None
         return {"employee": service.status(conn, emp) if emp else None,
                 "payroll": payroll, "approver": approves or payroll,
+                "exporter": auth.may_export(v),
                 "week": service.parse_week(None).isoformat()}
 
 
@@ -223,7 +232,9 @@ def v_week():
                else service.employee(conn, viridian=v["username"]))
         if not emp or not _may_view(conn, v, payroll, emp):
             raise Refused("You can't see that timesheet.", 403)
-        return service.week_view(conn, emp, service.parse_week(request.args.get("week")))
+        view = service.week_view(conn, emp, service.parse_week(request.args.get("week")))
+        view["can_correct"] = employee_requests.may_decide(conn, v, payroll, emp)
+        return view
 
 
 @bp.post("/v/sign")
@@ -321,6 +332,127 @@ def v_pdf(sid):
         db.audit(conn, v["username"], "download_pdf", timesheet=sid)
     fname = f"timesheet_{emp['employee_number']}_{sheet['week_start'].isoformat()}.pdf"
     return Response(data, mimetype="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{fname}"'})
+
+
+# --------------------------------------------------------------------------- #
+#  Time off and inaccuracy claims (sent by employees through Dudleya)
+# --------------------------------------------------------------------------- #
+
+@bp.get("/v/attention")
+def v_attention():
+    """Counts for the badge on Viridian's Time Clock tile."""
+    v, payroll = _v()
+    with db.engine().begin() as conn:
+        return employee_requests.attention(conn, v, payroll)
+
+
+@bp.get("/v/requests")
+def v_requests():
+    v, payroll = _v()
+    with db.engine().begin() as conn:
+        return employee_requests.for_viridian(conn, v, payroll)
+
+
+@bp.post("/v/time-off/<uuid>/approve")
+def v_time_off_approve(uuid):
+    v, payroll = _v()
+    with db.engine().begin() as conn:
+        employee_requests.decide_time_off(conn, uuid, v, payroll, True)
+    return {"ok": True}
+
+
+@bp.post("/v/time-off/<uuid>/deny")
+def v_time_off_deny(uuid):
+    v, payroll = _v()
+    with db.engine().begin() as conn:
+        employee_requests.decide_time_off(conn, uuid, v, payroll, False, body().get("reason", ""))
+    return {"ok": True}
+
+
+@bp.post("/v/claims/<uuid>/resolve")
+def v_claim_resolve(uuid):
+    v, payroll = _v()
+    with db.engine().begin() as conn:
+        employee_requests.resolve_claim(conn, uuid, v, payroll, body().get("response", ""))
+    return {"ok": True}
+
+
+def _corrector(conn, v, payroll, number):
+    emp = service.employee(conn, number=number)
+    if not emp:
+        raise Refused("No such employee.", 404)
+    if not employee_requests.may_decide(conn, v, payroll, emp):
+        raise Refused("Only this employee's supervisor (or Payroll) can correct their hours.", 403)
+    return emp
+
+
+@bp.post("/v/correct/punch")
+def v_correct_punch():
+    """The supervisor adds a missed or corrected punch (after a claim, say)."""
+    v, payroll = _v()
+    d = body()
+    with db.engine().begin() as conn:
+        emp = _corrector(conn, v, payroll, d.get("employee_number"))
+        item = {"uuid": f"fix-{uuidlib.uuid4()}", "kind": d.get("kind"), "at": d.get("at"),
+                "employee_number": emp["employee_number"]}
+        accepted, rejected = service.record_punches(
+            conn, [item], viridian_user=v["username"], payroll=True, source="admin",
+            device=f"Viridian correction ({v['username']})")
+        if rejected:
+            raise Refused(rejected[0]["reason"], 409)
+        db.audit(conn, v["username"], "correct_punch", **item)
+    return {"ok": True}
+
+
+@bp.post("/v/correct/void")
+def v_correct_void():
+    v, payroll = _v()
+    d = body()
+    with db.engine().begin() as conn:
+        row = conn.execute(select(db.punches).where(db.punches.c.uuid == d.get("uuid"))).mappings().first()
+        if not row:
+            raise Refused("No such punch.", 404)
+        emp = service.employee(conn, id=row["employee_id"])
+        _corrector(conn, v, payroll, emp["employee_number"])
+        service.void_punch(conn, d.get("uuid"), v["username"], d.get("reason", ""))
+    return {"ok": True}
+
+
+# --------------------------------------------------------------------------- #
+#  iSolved payroll file
+# --------------------------------------------------------------------------- #
+
+def _period():
+    v = auth.viridian()
+    if not auth.may_export(v):
+        raise Refused("Payroll, managers and developers only.", 403)
+    try:
+        first = date.fromisoformat(request.args.get("from", ""))
+        last = date.fromisoformat(request.args.get("to", ""))
+    except ValueError:
+        raise Refused("Give from and to as YYYY-MM-DD.")
+    if abs((last - first).days) > 93:
+        raise Refused("Export at most three months at a time.")
+    return v, first, last
+
+
+@bp.get("/v/payroll/preview")
+def v_payroll_preview():
+    v, first, last = _period()
+    with db.engine().begin() as conn:
+        return payroll_file.build(conn, first, last)
+
+
+@bp.get("/v/payroll/export")
+def v_payroll_export():
+    v, first, last = _period()
+    with db.engine().begin() as conn:
+        report = payroll_file.build(conn, first, last)
+        db.audit(conn, v["username"], "payroll_export", weeks=report["weeks"],
+                 rows=len(report["rows"]), missing=len(report["missing"]))
+    fname = f"isolved_{report['from']}_to_{report['to']}.csv"
+    return Response(payroll_file.to_csv(report), mimetype="text/csv",
                     headers={"Content-Disposition": f'attachment; filename="{fname}"'})
 
 

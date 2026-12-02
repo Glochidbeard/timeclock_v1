@@ -35,7 +35,12 @@
       cancel: "Cancel", ok: "OK", flags: "Check", nothing: "No hours this week.",
       approved: "Approved", returned: "Returned", inReview: "Waiting on", open: "Not signed",
       earlierBad: "Pick a time earlier today.", signOutQ: "Sign out of this device? Unsent punches stay saved.",
-      steps: { employee: "Worker", lead: "Lead", supervisor: "Supervisor", manager: "Manager", payroll: "Payroll" }
+      steps: { employee: "Worker", lead: "Lead", supervisor: "Supervisor", manager: "Manager", payroll: "Payroll" },
+      requests: "Requests", reqNeedsSignal: "Requests need signal.", reqReadOnly: "Sent by your crew from PoppyClock. Their supervisor decides them in Viridian.",
+      timeOff: "Time off", claims: "Timesheet errors reported", noRequests: "Nothing from your crew.",
+      pto: "PTO", sick: "Sick time", perDay: "h per day", hTotal: "h total", weekOf: "Week of",
+      st: { pending: "Pending", approved: "Approved", denied: "Denied", open: "Open", resolved: "Resolved" },
+      reason: "Reason", response: "Response"
     },
     es: {
       title: "Reloj", lock: "Bloquear", signin: "Entrar", number: "Número de empleado", pin: "PIN",
@@ -54,7 +59,12 @@
       cancel: "Cancelar", ok: "OK", flags: "Revisar", nothing: "Sin horas esta semana.",
       approved: "Aprobada", returned: "Devuelta", inReview: "Esperando a", open: "Sin firmar",
       earlierBad: "Elija una hora más temprana de hoy.", signOutQ: "¿Salir de este aparato? Lo no enviado se queda guardado.",
-      steps: { employee: "Trabajador", lead: "Líder", supervisor: "Supervisor", manager: "Gerente", payroll: "Nómina" }
+      steps: { employee: "Trabajador", lead: "Líder", supervisor: "Supervisor", manager: "Gerente", payroll: "Nómina" },
+      requests: "Solicitudes", reqNeedsSignal: "Para ver las solicitudes se necesita señal.", reqReadOnly: "Enviadas por su cuadrilla desde PoppyClock. Su supervisor las decide en Viridian.",
+      timeOff: "Tiempo libre", claims: "Errores reportados en la hoja de horas", noRequests: "Nada de su cuadrilla.",
+      pto: "PTO", sick: "Enfermedad", perDay: "h por día", hTotal: "h en total", weekOf: "Semana del",
+      st: { pending: "Pendiente", approved: "Aprobada", denied: "Negada", open: "Abierto", resolved: "Resuelto" },
+      reason: "Motivo", response: "Respuesta"
     }
   };
   var lang = load(K.lang) || ((navigator.language || "").slice(0, 2) === "es" ? "es" : "en");
@@ -211,8 +221,10 @@
     if (locked) return renderLock(app);
     if (session.me && session.me.must_change_pin) return renderSetPin(app);
     var tabs = '<div class="tabs"><button type="button" class="' + (view === "clock" ? "on" : "") + '" data-view="clock">' + t("clock")
-      + '</button><button type="button" class="' + (view === "week" ? "on" : "") + '" data-view="week">' + t("week") + '</button></div>';
+      + '</button><button type="button" class="' + (view === "week" ? "on" : "") + '" data-view="week">' + t("week")
+      + '</button><button type="button" class="' + (view === "requests" ? "on" : "") + '" data-view="requests">' + t("requests") + '</button></div>';
     if (view === "week") { app.innerHTML = tabs + '<div id="weekBody"><p class="muted">…</p></div>'; loadWeek(); }
+    else if (view === "requests") { app.innerHTML = tabs + '<div id="reqBody"><p class="muted">…</p></div>'; loadRequests(); }
     else app.innerHTML = tabs + renderClock();
     app.querySelectorAll("[data-view]").forEach(function (b) { b.onclick = function () { view = b.dataset.view; render(); }; });
   }
@@ -399,6 +411,35 @@
         .then(function () { close(); render(); })
         .catch(function (e) { $("serr").textContent = e.message; });
     });
+  }
+
+  // ------------------------------------------------------------- requests
+  // The crew's time off and reported errors, read only: the supervisor
+  // decides them in Viridian.
+  function day(iso) { return new Date(iso + "T12:00").toLocaleDateString(lang, { weekday: "short", month: "short", day: "numeric" }); }
+  function loadRequests() {
+    var body = $("reqBody");
+    if (!navigator.onLine) { body.innerHTML = '<p class="muted">' + t("reqNeedsSignal") + '</p>'; return; }
+    api("/api/requests").then(function (d) {
+      var st = function (s) { return '<span class="chip' + (s === "pending" || s === "open" ? " pending" : "") + '">' + esc(t("st")[s] || s) + '</span>'; };
+      var off = d.time_off.map(function (r) {
+        var days = r.start_date === r.end_date ? day(r.start_date) : day(r.start_date) + " – " + day(r.end_date);
+        return '<div class="panel"><div class="top" style="display:flex;gap:8px;align-items:baseline"><b style="flex:1">' + esc(r.name)
+          + '</b>' + st(r.status) + '</div><div>' + esc(r.kind === "sick" ? t("sick") : t("pto")) + ' · ' + esc(days) + '</div>'
+          + '<div class="sub">' + esc(r.start_time) + '–' + esc(r.end_time) + ' · ' + r.hours_per_day.toFixed(2) + ' ' + t("perDay")
+          + ' · ' + r.total_hours.toFixed(2) + ' ' + t("hTotal") + '</div>'
+          + (r.reason ? '<p class="sub"><b>' + t("reason") + ':</b> ' + esc(r.reason) + '</p>' : '') + '</div>';
+      }).join("");
+      var cl = d.claims.map(function (c) {
+        return '<div class="panel"><div class="top" style="display:flex;gap:8px;align-items:baseline"><b style="flex:1">' + esc(c.name)
+          + '</b>' + st(c.status) + '</div><div class="sub">' + t("weekOf") + ' ' + esc(day(c.week_start)) + '</div>'
+          + '<p style="white-space:pre-wrap;margin:6px 0">' + esc(c.text) + '</p>'
+          + (c.response ? '<p class="sub"><b>' + t("response") + ':</b> ' + esc(c.response) + '</p>' : '') + '</div>';
+      }).join("");
+      body.innerHTML = '<p class="muted">' + t("reqReadOnly") + '</p>'
+        + (off || cl ? (off ? '<h3>' + t("timeOff") + '</h3>' + off : '') + (cl ? '<h3>' + t("claims") + '</h3>' + cl : '')
+          : '<p class="muted">' + t("noRequests") + '</p>');
+    }).catch(function (e) { body.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
   }
 
   // --------------------------------------------------------------- wiring

@@ -270,6 +270,11 @@ def week_view(conn, emp, week_start: date) -> dict:
     view["punches"] = [{"uuid": p["uuid"], "kind": p["kind"], "at": p["at"].isoformat(),
                         "source": p["source"]} for p in ps]
     view["employee"] = {"employee_number": emp["employee_number"], "name": emp["display_name"]}
+    from .employee_requests import approved_days          # (it imports this module)
+    off = approved_days(conn, emp["id"], week_start, week_start + timedelta(days=6))
+    for d in view["days"]:
+        d["time_off"] = off.get(date.fromisoformat(d["date"]), [])
+    view["totals"]["time_off"] = round(sum(t["hours"] for d in view["days"] for t in d["time_off"]), 2)
     sheet = timesheet_row(conn, emp["id"], week_start)
     view["timesheet"] = sheet_public(conn, sheet, emp) if sheet else {
         "status": "open", "steps": planned_steps(conn, emp), "current_step": 0, "signatures": []}

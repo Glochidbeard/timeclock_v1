@@ -133,3 +133,8 @@ def payroll_users() -> set[str]:
 
 def is_payroll(v: dict) -> bool:
     return v["role"] in ("payroll", "developer") or v["username"] in payroll_users()
+
+
+def may_export(v: dict) -> bool:
+    """The iSolved payroll file: Payroll, developers, and Viridian managers/owners."""
+    return is_payroll(v) or v["role"] in ("manager", "owner")

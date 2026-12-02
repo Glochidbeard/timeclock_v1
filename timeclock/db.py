@@ -12,7 +12,7 @@ import os
 from datetime import datetime, timezone
 
 from sqlalchemy import (
-    JSON, BigInteger, Boolean, Column, Date, DateTime, ForeignKey, Index, Integer,
+    JSON, BigInteger, Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer,
     MetaData, String, Table, Text, TypeDecorator, create_engine, func,
 )
 
@@ -147,6 +147,51 @@ signatures = Table(
     Column("content_hash", String(64), nullable=False),
     Column("note", Text),
     Column("signed_at", UTCDateTime, nullable=False, default=utcnow),
+)
+
+# --- from employees, through Dudleya (PoppyClock) ----------------------------------
+# Both keyed by the uuid Dudleya mints, so a resend is a no-op. The employee's
+# supervisor (or manager, if they have none) decides them in Viridian; the
+# crew lead can read them on the field app but not act on them.
+
+claims = Table(
+    "claims", metadata,
+    Column("uuid", String(64), primary_key=True),
+    Column("employee_id", ID, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False),
+    Column("week_start", Date, nullable=False),
+    Column("text", Text, nullable=False),
+    Column("lang", String(8), nullable=False, default="en"),
+    Column("status", String(16), nullable=False, default="open"),     # open | resolved
+    Column("response", Text),
+    Column("resolved_by", Text),
+    Column("resolved_by_viridian", String(64)),
+    Column("resolved_at", UTCDateTime),
+    Column("created_at", UTCDateTime, nullable=False),               # when the employee wrote it
+    Column("received_at", UTCDateTime, nullable=False, default=utcnow),
+    Index("ix_claims_employee", "employee_id", "status"),
+)
+
+time_off = Table(
+    "time_off", metadata,
+    Column("uuid", String(64), primary_key=True),
+    Column("employee_id", ID, ForeignKey("employees.id", ondelete="CASCADE"), nullable=False),
+    Column("kind", String(8), nullable=False),                       # pto | sick
+    Column("start_date", Date, nullable=False),
+    Column("end_date", Date, nullable=False),
+    Column("start_time", String(5), nullable=False),                 # "06:30", local
+    Column("end_time", String(5), nullable=False),
+    Column("days", Integer, nullable=False),
+    Column("hours_per_day", Float, nullable=False),
+    Column("total_hours", Float, nullable=False),
+    Column("status", String(16), nullable=False, default="pending"),  # pending | approved | denied
+    Column("reason", Text),                                          # required when denied
+    Column("decided_by", Text),
+    Column("decided_by_viridian", String(64)),
+    Column("decided_at", UTCDateTime),
+    Column("created_at", UTCDateTime, nullable=False),
+    Column("received_at", UTCDateTime, nullable=False, default=utcnow),
+    Index("ix_time_off_employee", "employee_id", "status"),
+    Index("ix_time_off_dates", "start_date", "end_date"),
 )
 
 audit_log = Table(

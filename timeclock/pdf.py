@@ -77,6 +77,22 @@ def timesheet_pdf(sheet: dict, snapshot: dict, sigs: list[dict]) -> bytes:
     pdf.cell(cols[8][1], 7, "", border=1)
     pdf.ln(10)
 
+    off = [(d["date"], o) for d in snapshot["days"] for o in d.get("time_off") or []]
+    if off:
+        pdf.set_font("Helvetica", "B", 10)
+        pdf.cell(0, 6, "Approved time off", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font("Helvetica", "", 9)
+        for day, o in off:
+            label = datetime.fromisoformat(day).strftime("%a %b %-d")
+            kind = {"pto": "PTO", "sick": "Sick time"}.get(o["kind"], o["kind"])
+            pdf.cell(0, 5, _latin(f"{label}: {kind} {float(o['hours']):.2f} h "
+                                  f"({o.get('start_time', '')} to {o.get('end_time', '')})"),
+                     new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font("Helvetica", "B", 9)
+        pdf.cell(0, 6, f"Time off total: {float(t.get('time_off', 0)):.2f} h",
+                 new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(3)
+
     if snapshot.get("flags"):
         pdf.set_font("Helvetica", "B", 10)
         pdf.cell(0, 6, "Flags for review", new_x="LMARGIN", new_y="NEXT")

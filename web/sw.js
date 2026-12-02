@@ -1,6 +1,6 @@
 /* Keeps the app itself available offline. API calls are never cached —
    punches wait in the app's own queue instead. Bump VERSION on each release. */
-var VERSION = "tc-v2";
+var VERSION = "tc-v3";
 var SHELL = ["./", "index.html", "app.js", "app.css", "config.js", "manifest.webmanifest", "icon.svg"];
 
 self.addEventListener("install", function (e) {

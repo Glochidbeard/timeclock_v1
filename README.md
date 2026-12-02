@@ -10,7 +10,11 @@ The nursery's timeclock. It is the record of every punch and weekly timesheet.
   computes California hours, runs the weekly sign-off chain, makes the signed
   PDF.
 - **Viridian** talks to it server-to-server for desktop clock-in, approvals,
-  PDFs and Payroll admin (the Time Clock tile on Viridian's Dashboard).
+  PDFs, time off and claims, the iSolved file, and Payroll admin (the Time
+  Clock tile on Viridian's Dashboard, `Login_test` branch).
+- **Dudleya** (shown to employees as PoppyClock) talks to it server-to-server:
+  employees see their week and signed timesheets, report errors, and request
+  time off.
 
 ## How the week works
 
@@ -39,6 +43,35 @@ in the week become overtime; the 7th consecutive day is overtime for the first
 8 h and double time after. Meal breaks are unpaid; rest breaks are paid. Missing
 meal breaks are flagged for review, not paid out automatically. **Payroll
 should check these rules against current practice before relying on them.**
+
+## Time off and inaccuracy claims
+
+Employees send both from PoppyClock (`employee_requests.py`).
+
+- **Who decides:** the employee's supervisor, or their manager if the org sheet
+  gives no supervisor (Payroll can always act). They do it in Viridian, where
+  the Time Clock tile shows how many items are waiting. The crew lead sees their
+  crew's requests on the field app's **Requests** tab, read only.
+- **Time off** is pending until decided. Approve needs no note; deny needs a
+  reason, which the employee sees. Hours per day follow the meal rule: over 5 h,
+  30 minutes come out, never below 5 h. Approved time off shows on the week, on
+  the signed timesheet and its PDF, and in the iSolved file.
+- **Claims:** the decider opens the week in Viridian, corrects the punches
+  (only they or Payroll can, and only while the week is unsigned or returned),
+  then marks the claim resolved with a note for the employee.
+
+## iSolved payroll file
+
+In Viridian, Payroll, managers and developers pick a date range and download a
+CSV for iSolved (`payroll.py`) in the layout of Ryan's iSolved template:
+`Key,#Name,PayItem,Hours,Dollars`, one row per employee per kind of hours. It covers every pay week that starts in the range.
+Worked hours come only from **fully approved** timesheets; PTO and sick come
+from approved time off. Anything not yet approved is listed and left out. The
+file is uploaded into iSolved by hand.
+
+Pay item codes come from that template: `EHourly Regular`, `EOvertime`,
+`EPTO`, `ESick`. The template has no double-time code, so **`EDouble Time` is a
+guess**: confirm it with Ryan before paying any double time.
 
 ## Privacy
 
@@ -96,9 +129,6 @@ Dudleya reads each employee's week and fully approved timesheets from
 `docs/timeclock_api.md`). In Dudleya's Railway variables:
 - `TIMECLOCK_URL` = this service's Railway URL
 - `DUDLEYA_API_KEY` = the same value as on this service
-
-Claims and time-off requests aren't stored here yet: their POST routes answer
-503, so Dudleya keeps them queued and resends them once they are.
 
 ## Develop
 

@@ -9,9 +9,8 @@ nothing here returns another person's data. The contract is Dudleya's
 "Past timesheets" are the ones fully approved (Payroll signed last), the same
 point at which Viridian can download the signed PDF.
 
-Claims and time-off requests aren't stored here yet. Until they are, their
-POST routes answer 503 so Dudleya keeps them queued and retries later. A 404
-would make Dudleya treat them as delivered.
+Claims and time-off requests are stored in ``employee_requests.py``, which
+also says who decides them.
 """
 from __future__ import annotations
 
@@ -20,7 +19,7 @@ from datetime import timedelta
 from flask import Blueprint, Response, jsonify, request
 from sqlalchemy import func, select
 
-from . import auth, db, service
+from . import auth, db, employee_requests, service
 from .db import signatures, timesheets
 from .pdf import timesheet_pdf
 from .service import Refused
@@ -167,21 +166,36 @@ def timesheet_pdf_route(sid):
 
 
 # --------------------------------------------------------------------------- #
-#  Claims and time off: not stored yet (steps 2 and 3)
+#  Claims and time off (idempotent on uuid)
 # --------------------------------------------------------------------------- #
 
-NOT_YET = "Timeclock can't take this yet. Dudleya will send it again later."
+def _body():
+    return request.get_json(silent=True) or {}
 
 
 @bp.post("/claims")
-@bp.post("/time-off")
-def not_yet():
-    return {"error": NOT_YET}, 503
+def add_claim():
+    d = _body()
+    with db.engine().begin() as conn:
+        employee_requests.add_claim(conn, _employee(conn, d.get("employee_number", "")), d)
+    return {"ok": True}
 
 
 @bp.get("/claims")
-@bp.get("/time-off")
-def no_updates():
+def claim_updates():
     with db.engine().connect() as conn:
-        _employee(conn)
-    return {"items": []}
+        return {"items": employee_requests.for_employee(conn, _employee(conn))["claims"]}
+
+
+@bp.post("/time-off")
+def add_time_off():
+    d = _body()
+    with db.engine().begin() as conn:
+        employee_requests.add_time_off(conn, _employee(conn, d.get("employee_number", "")), d)
+    return {"ok": True}
+
+
+@bp.get("/time-off")
+def time_off_updates():
+    with db.engine().connect() as conn:
+        return {"items": employee_requests.for_employee(conn, _employee(conn))["time_off"]}

@@ -117,13 +117,3 @@ def test_paging(client):
     assert r["total"] == 0 and r["items"] == []
     r = client.get("/api/d/timesheets?employee_number=20&per_page=999&page=x", headers=D).get_json()
     assert r["per_page"] == 50 and r["page"] == 1
-
-
-def test_claims_and_time_off_wait_for_now(client):
-    """503, not 404: Dudleya keeps them queued instead of marking them sent."""
-    _import(client)
-    body = {"uuid": "u1", "employee_number": "12"}
-    assert client.post("/api/d/claims", headers=D, json=body).status_code == 503
-    assert client.post("/api/d/time-off", headers=D, json=body).status_code == 503
-    assert client.get("/api/d/claims?employee_number=12", headers=D).get_json() == {"items": []}
-    assert client.get("/api/d/time-off?employee_number=12", headers=D).get_json() == {"items": []}
