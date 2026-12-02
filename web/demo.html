@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Timeclock demo</title>
+<link rel="manifest" href="demo.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<!-- No config.js: the demo never talks to a server. demo.js stands in for it. -->
+<script src="demo.js"></script>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><span data-t="title">Timeclock</span> · DEMO</div>
+  <div class="net" id="net"></div>
+  <button class="ghost" id="lang" type="button">ES</button>
+  <button class="ghost" id="lockBtn" type="button" hidden data-t="lock">Lock</button>
+</header>
+<div class="demo-bar"><span data-t="demoNote">Demo</span><button type="button" id="demoReset" data-t="demoReset">Reset demo</button></div>
+
+<main id="app"><p class="muted center">Loading…</p></main>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

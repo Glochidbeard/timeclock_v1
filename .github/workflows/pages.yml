@@ -29,7 +29,7 @@ jobs:
         run: |
           test -n "$API" || { echo "Set the TIMECLOCK_API_URL repository variable"; exit 1; }
           printf 'window.TIMECLOCK_API = "%s";\n' "$API" > web/config.js
-          sed -i "s/var VERSION = \"tc-v1\";/var VERSION = \"tc-${GITHUB_SHA::8}\";/" web/sw.js
+          sed -i -E "s/var VERSION = \"tc-[^\"]*\";/var VERSION = \"tc-${GITHUB_SHA::8}\";/" web/sw.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -44,6 +44,22 @@ in the week become overtime; the 7th consecutive day is overtime for the first
 meal breaks are flagged for review, not paid out automatically. **Payroll
 should check these rules against current practice before relying on them.**
 
+## Demo
+
+`web/demo.html` is the field app running against a pretend server in the browser
+(`web/demo.js`): an invented crew with two weeks of hours, time-off requests and
+claims. It needs no Viridian, roster or server, works offline, and never touches
+real data (it keeps its own `tcdemo.*` storage). It's published with the field
+app, at `https://glochidbeard.github.io/timeclock_v1/demo.html` (and `/demo.html`
+on the Railway domain).
+
+- Sign in as **#0, PIN 0000** (Alex Demo, a crew lead with three workers). Every
+  demo person uses PIN 0000; **#950** has no lead and clocks himself.
+- Punch rules, frozen signed weeks, Friday sign-off and overtime follow the real
+  server. The supervisor, manager and Payroll approvals that happen in Viridian
+  are simulated a minute after the lead signs.
+- **Reset demo** (under the header) starts it over.
+
 ## Time off and inaccuracy claims
 
 Employees send both from PoppyClock (`employee_requests.py`).

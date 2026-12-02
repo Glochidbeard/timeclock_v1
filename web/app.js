@@ -14,7 +14,8 @@
 
   var API = (window.TIMECLOCK_API || "").replace(/\/$/, "");
   var LOCK_AFTER_MS = 10 * 60 * 1000;
-  var K = { session: "tc.session", queue: "tc.queue", attn: "tc.attn", lang: "tc.lang", sync: "tc.lastSync" };
+  var P = window.TIMECLOCK_STORE || "tc";     // the demo (demo.html) keeps its own, separate state
+  var K = { session: P + ".session", queue: P + ".queue", attn: P + ".attn", lang: P + ".lang", sync: P + ".lastSync" };
 
   // ------------------------------------------------------------------ text
   var T = {
@@ -40,7 +41,9 @@
       timeOff: "Time off", claims: "Timesheet errors reported", noRequests: "Nothing from your crew.",
       pto: "PTO", sick: "Sick time", perDay: "h per day", hTotal: "h total", weekOf: "Week of",
       st: { pending: "Pending", approved: "Approved", denied: "Denied", open: "Open", resolved: "Resolved" },
-      reason: "Reason", response: "Response"
+      reason: "Reason", response: "Response",
+      demoNote: "Demo: invented crew and hours, kept on this device only. Sign in as #0, PIN 0000. Supervisor, manager and Payroll approvals are simulated a minute after the lead signs.",
+      demoReset: "Reset demo", demoResetQ: "Start the demo over? Everything done in it is erased."
     },
     es: {
       title: "Reloj", lock: "Bloquear", signin: "Entrar", number: "Número de empleado", pin: "PIN",
@@ -64,7 +67,9 @@
       timeOff: "Tiempo libre", claims: "Errores reportados en la hoja de horas", noRequests: "Nada de su cuadrilla.",
       pto: "PTO", sick: "Enfermedad", perDay: "h por día", hTotal: "h en total", weekOf: "Semana del",
       st: { pending: "Pendiente", approved: "Aprobada", denied: "Negada", open: "Abierto", resolved: "Resuelto" },
-      reason: "Motivo", response: "Respuesta"
+      reason: "Motivo", response: "Respuesta",
+      demoNote: "Demostración: cuadrilla y horas inventadas, guardadas solo en este aparato. Entre como #0, PIN 0000. Las aprobaciones del supervisor, gerente y nómina se simulan un minuto después de que firma el líder.",
+      demoReset: "Reiniciar demo", demoResetQ: "¿Empezar la demostración de nuevo? Se borra todo lo hecho en ella."
     }
   };
   var lang = load(K.lang) || ((navigator.language || "").slice(0, 2) === "es" ? "es" : "en");
@@ -443,6 +448,10 @@
   }
 
   // --------------------------------------------------------------- wiring
+  if ($("demoReset")) $("demoReset").onclick = function () {
+    dialog('<p>' + t("demoResetQ") + '</p><div class="row"><button class="btn" value="cancel">' + t("cancel")
+      + '</button><button class="btn stop">' + t("demoReset") + '</button></div>', function () { window.TIMECLOCK_DEMO_RESET(); });
+  };
   $("lang").onclick = function () { lang = lang === "en" ? "es" : "en"; save(K.lang, lang); render(); };
   $("lockBtn").onclick = function () { locked = true; session.locked = true; save(K.session, session); render(); };
   ["click", "keydown", "touchstart"].forEach(function (ev) {
