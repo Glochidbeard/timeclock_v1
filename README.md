@@ -63,6 +63,7 @@ git push -u origin main
    - `TIMECLOCK_API_KEY`: a long random string (`python -c "import secrets; print(secrets.token_urlsafe(40))"`)
    - `TIMECLOCK_PAYROLL_USERS`: `rosa` (Payroll: final approval, everyone's PDFs, the org sheet, PINs, approver mapping). Comma-separate to add more; Viridian's `payroll` and `developer` roles also count.
    - `TIMECLOCK_ALLOWED_ORIGINS`: `https://glochidbeard.github.io`
+   - `DUDLEYA_API_KEY`: another long random string, the same value as `DUDLEYA_API_KEY` on Dudleya's service (see 5 below)
    - optional: `TIMECLOCK_COMPANY` (PDF title), `TIMECLOCK_TZ` (default `America/Los_Angeles`)
 4. **Settings → Networking → Generate domain.** Check `https://<domain>/api/health`.
 
@@ -88,6 +89,16 @@ admin**:
 3. Link desk users to their employee record (for desktop clock-in).
 4. Set a starting PIN for each person who'll sign in; they choose their own at
    first sign-in.
+
+### 5. Dudleya (PoppyClock, the employee portal)
+Dudleya reads each employee's week and fully approved timesheets from
+`/api/d/*` (`timeclock/dudleya_api.py`; contract in Dudleya's
+`docs/timeclock_api.md`). In Dudleya's Railway variables:
+- `TIMECLOCK_URL` = this service's Railway URL
+- `DUDLEYA_API_KEY` = the same value as on this service
+
+Claims and time-off requests aren't stored here yet: their POST routes answer
+503, so Dudleya keeps them queued and resends them once they are.
 
 ## Develop
 

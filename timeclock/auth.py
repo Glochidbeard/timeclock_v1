@@ -1,6 +1,6 @@
 """Who is calling.
 
-Two kinds of caller:
+Three kinds of caller:
 
 * **A person on the field app** (a lead's tablet, or someone without a lead
   clocking themselves): employee # + PIN once, then a bearer token kept on the
@@ -9,6 +9,9 @@ Two kinds of caller:
   logged-in Viridian user in ``X-Viridian-User`` / ``-Name`` / ``-Role``.
   Viridian has already checked that person's password; the key proves the
   request came from Viridian.
+* **Dudleya (PoppyClock), server to server**: the shared ``DUDLEYA_API_KEY``.
+  Dudleya has already checked the employee's password, and every request
+  names one employee.
 
 PINs are bcrypt-hashed; five wrong PINs lock the account for 15 minutes.
 """
@@ -112,6 +115,15 @@ def viridian():
     return {"username": user,
             "name": (request.headers.get("X-Viridian-Name") or user).strip(),
             "role": (request.headers.get("X-Viridian-Role") or "").strip()}
+
+
+def dudleya():
+    """Check a request from Dudleya (the employee portal), or 401/503."""
+    key = os.environ.get("DUDLEYA_API_KEY", "")
+    if not key:
+        abort(503, "DUDLEYA_API_KEY isn't set on the timeclock server.")
+    if not hmac.compare_digest(request.headers.get("X-Api-Key", ""), key):
+        abort(401, "Bad API key.")
 
 
 def payroll_users() -> set[str]:

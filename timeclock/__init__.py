@@ -1,10 +1,12 @@
 """timeclock_v1 — the nursery's timeclock service.
 
-Owns every punch and timesheet. Three clients:
+Owns every punch and timesheet. Four clients:
   * the field app (``web/``), served here at ``/`` and also published to
     GitHub Pages so it installs and runs offline on tablets;
   * Viridian, server to server, for desktop clock-in, approvals and PDFs;
-  * Payroll admin, through Viridian.
+  * Payroll admin, through Viridian;
+  * Dudleya (shown to employees as PoppyClock), server to server, under
+    ``/api/d/*`` (see ``dudleya_api.py``).
 """
 import os
 from pathlib import Path
@@ -19,11 +21,12 @@ WEB = Path(__file__).resolve().parents[1] / "web"
 
 
 def create_app():
-    from . import api, db
+    from . import api, db, dudleya_api
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
     db.init()
     app.register_blueprint(api.bp)
+    app.register_blueprint(dudleya_api.bp)
 
     allowed = {o.strip().rstrip("/") for o in
                os.environ.get("TIMECLOCK_ALLOWED_ORIGINS", "").split(",") if o.strip()}
